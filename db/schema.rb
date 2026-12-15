@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_140000) do
   create_table "devices", force: :cascade do |t|
     t.boolean "beta", default: false, null: false
     t.datetime "config_updated_at"
@@ -28,6 +28,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.integer "size", null: false
     t.datetime "updated_at", null: false
     t.string "version", null: false
+    t.boolean "immediate", default: false, null: false
     t.index ["version"], name: "index_firmwares_on_version", unique: true
   end
 end

@@ -68,6 +68,7 @@ class Firmware < ActiveRecord::Base
   def path = File.join(self.class.dir, "temporb-#{version}.bin")
 
   def action(now, url)
-    { action: "updateFirmware", timing: Firmware.update_time(now).utc.iso8601, version:, url:, size:, signature: }
+    timing = immediate ? now : Firmware.update_time(now)
+    { action: "updateFirmware", timing: timing.utc.iso8601, version:, url:, size:, signature: }
   end
 end

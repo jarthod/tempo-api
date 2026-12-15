@@ -45,8 +45,11 @@
       <% firmwares = Firmware.all.sort_by(&:number).reverse %>
       <% firmwares.each do |firmware| %>
         <div class='firmware'>
-          <%= firmware.version %> <%= firmware.channel == 'stable' ? 'stable' : 'bêta' %>
+          <%= firmware.version %> <%= firmware.channel == 'stable' ? 'stable' : 'bêta' %><%= ', envoi immédiat' if firmware.immediate %>
           <span class='technical'>(<%= firmware.created_at.in_time_zone('Europe/Paris').strftime('%Y-%m-%d %H:%M') %>, <%= firmware.size / 1024 %> Ko)</span>
+          <% if firmware.channel == 'beta' && !firmware.immediate %>
+            <form action='/admin/firmware/<%= firmware.id %>/immediate' method='post' onsubmit='return confirm("Envoyer <%= firmware.version %> aux Temp&#39;Orb bêta sans attendre la nuit ?")'><button>Envoyer de suite</button></form>
+          <% end %>
           <% if firmware.channel == 'beta' %>
             <form action='/admin/firmware/<%= firmware.id %>/stable' method='post' onsubmit='return confirm("Publier <%= firmware.version %> pour tous les Temp&#39;Orb ?")'><button>Passer en stable</button></form>
           <% end %>

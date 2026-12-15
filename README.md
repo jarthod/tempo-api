@@ -88,6 +88,9 @@ files made by `sign_firmware.py` (Temp'Orb firmware repository). A version start
 - Devices send their version in the `POST /` body (`"fw": "1.1.0"`). If a higher version is
   available, an `updateFirmware` action is added, at a random time between 1:00 and 4:00
   (Paris). Legacy firmware never sends `fw` and never gets this action (it would reject it).
+- **Envoyer de suite** (beta versions only) offers the version immediately instead: devices
+  install it at their next sync (restart the device to sync now). Moving the version to stable
+  goes back to the night.
 - Binaries are stored in a `firmware/` directory next to the SQLite database, so they
   survive deployments (`FIRMWARE_DIR` to override), and are served by
   `GET /firmware/<version>.bin`.

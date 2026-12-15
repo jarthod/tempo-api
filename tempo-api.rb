@@ -294,10 +294,18 @@ post '/admin/firmware' do
   redirect '/admin'
 end
 
+# Beta only: offered without waiting for the night
+post '/admin/firmware/:id/immediate' do
+  protected!
+  firmware = Firmware.find_by(id: params[:id], channel: 'beta')
+  flash['notice'] = "Firmware #{firmware.version} envoyé à la prochaine synchronisation de chaque Temp'Orb bêta." if firmware&.update(immediate: true)
+  redirect '/admin'
+end
+
 post '/admin/firmware/:id/stable' do
   protected!
   firmware = Firmware.find_by(id: params[:id])
-  flash['notice'] = "Firmware #{firmware.version} publié sur le canal stable." if firmware&.update(channel: 'stable')
+  flash['notice'] = "Firmware #{firmware.version} publié sur le canal stable." if firmware&.update(channel: 'stable', immediate: false)
   redirect '/admin'
 end
 

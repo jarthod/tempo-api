@@ -60,6 +60,16 @@ RSpec.describe 'Firmware updates' do
       expect(JSON.parse(last_response.body)['actions'].last['version']).to eq('1.10.0')
     end
 
+    it "offers an immediate beta version right away, to beta devices only" do
+      publish('1.2.0').update!(immediate: true)
+      sync('1.1.0')
+      expect(last_response.body).not_to include('updateFirmware')
+      Device.last.update!(beta: true)
+      sync('1.1.0')
+      action = JSON.parse(last_response.body)['actions'].last
+      expect(action).to include('version' => '1.2.0', 'timing' => '2026-12-15T12:00:00Z')
+    end
+
     it "offers nothing to an up to date, newer, or legacy device" do
       publish('1.2.0', channel: 'stable')
       ['1.2.0', '1.10.0', 'foo', nil].each do |version|
@@ -98,6 +108,8 @@ RSpec.describe 'Firmware updates' do
       expect(last_response.status).to eq(401)
       post '/admin/firmware/1/stable'
       expect(last_response.status).to eq(401)
+      post '/admin/firmware/1/immediate'
+      expect(last_response.status).to eq(401)
       delete '/admin/firmware/1'
       expect(last_response.status).to eq(401)
       post '/admin/beta', id: '1', beta: '1'
@@ -119,6 +131,16 @@ RSpec.describe 'Firmware updates' do
         delete "/admin/firmware/#{firmware.id}"
         expect(Firmware.count).to eq(0)
         expect(File.exist?(firmware.path)).to be(false)
+      end
+
+      it "sends a beta version immediately, never a stable one" do
+        firmware = publish('1.2.0')
+        post "/admin/firmware/#{firmware.id}/immediate"
+        expect(firmware.reload.immediate).to be(true)
+        post "/admin/firmware/#{firmware.id}/stable"
+        expect(firmware.reload).to have_attributes(channel: 'stable', immediate: false)
+        post "/admin/firmware/#{firmware.id}/immediate"
+        expect(firmware.reload.immediate).to be(false)
       end
 
       it "refuses requests coming from another site" do
