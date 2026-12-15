@@ -126,7 +126,7 @@ RSpec.describe TempOrb do
   describe ".actions_for ordering" do
     let(:now) { Time.new(2026, 1, 9, 21, 0, 0, "+01:00") }
 
-    it "orders sync and LED actions by time and leaves error_noData last for every contract" do
+    it "orders actions by time for every contract" do
       cases = [
         [now, "tempo", {}, RED, BLUE],
         [now, "ejp", {}, RED, BLUE],
