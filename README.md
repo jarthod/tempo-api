@@ -56,6 +56,7 @@ bundle exec rspec
 ```
 
 Stop the server with `Ctrl+C`.
+
 ## Temp'Orb config backup
 
 Newer firmware keeps a backup of its config (contract, settings, first connection)
