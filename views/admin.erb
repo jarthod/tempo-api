@@ -38,9 +38,50 @@
   </div>
 </section>
 
+<section class='panel'>
+  <div class='statuses'>
+    <div class='status-details'>
+      <strong>FIRMWARE</strong> <span class='technical'>(mise à jour entre <%= Firmware::UPDATE_HOURS.begin %>h et <%= Firmware::UPDATE_HOURS.end %>h)</span>
+      <% firmwares = Firmware.all.sort_by(&:number).reverse %>
+      <% firmwares.each do |firmware| %>
+        <div class='firmware'>
+          <%= firmware.version %> <%= firmware.channel == 'stable' ? 'stable' : 'bêta' %>
+          <span class='technical'>(<%= firmware.created_at.in_time_zone('Europe/Paris').strftime('%Y-%m-%d %H:%M') %>, <%= firmware.size / 1024 %> Ko)</span>
+          <% if firmware.channel == 'beta' %>
+            <form action='/admin/firmware/<%= firmware.id %>/stable' method='post' onsubmit='return confirm("Publier <%= firmware.version %> pour tous les Temp&#39;Orb ?")'><button>Passer en stable</button></form>
+          <% end %>
+          <form action='/admin/firmware/<%= firmware.id %>' method='post' onsubmit='return confirm("Retirer <%= firmware.version %> ?")'><input type='hidden' name='_method' value='delete'><button>Retirer</button></form>
+        </div>
+      <% end %>
+      <% if firmwares.empty? %><div class='technical'>Aucun firmware publié</div><% end %>
+      <form class='firmware-upload' action='/admin/firmware' method='post' enctype='multipart/form-data'>
+        <label>Glissez ici le .bin et le .sig (ou cliquez)
+          <input type='file' name='files[]' accept='.bin,.sig' multiple required></label>
+        <button>Publier en bêta</button>
+      </form>
+    </div>
+    <div class='status-details'>
+      <strong>TEMP'ORB BÊTA</strong>
+      <% beta_devices = Device.where(beta: true).order(:id) %>
+      <% beta_devices.each do |device| %>
+        <div class='firmware'>
+          <%= "%012X" % device.id %> <span class='technical'>(<%= device.firmware_version || 'sans mise à jour à distance' %>)</span>
+          <form action='/admin/beta' method='post'><input type='hidden' name='id' value='<%= device.id %>'><button>Retirer</button></form>
+        </div>
+      <% end %>
+      <% if beta_devices.empty? %><div class='technical'>Aucun appareil</div><% end %>
+      <form class='beta-add' action='/admin/beta' method='post'>
+        <input type='hidden' name='beta' value='1'>
+        <input type='text' name='id' placeholder='Identifiant' aria-label='Identifiant' required>
+        <button>Ajouter</button>
+      </form>
+    </div>
+  </div>
+</section>
+
 <div class='table-scroll'>
 <table>
-  <tr><th>Device ID</th><th>Mode (settings)</th><th>First Poll ▾</th><th>Last Poll / Update</th></tr>
+  <tr><th>Device ID</th><th>Mode (settings)</th><th>Firmware</th><th>First Poll ▾</th><th>Last Poll / Update</th></tr>
   <% Device.order(created_at: :desc).each do |device| %>
     <% other_settings = device.settings&.except('hc_ranges') %>
     <tr>
@@ -54,6 +95,7 @@
           <span class='technical'>(<%= h(other_settings.to_json) %>)</span>
         <% end %>
       </td>
+      <td><%= device.firmware_version || '-' %><%= ' (bêta)' if device.beta %></td>
       <td class='time'><%= device.created_at.in_time_zone('Europe/Paris').strftime('%Y-%m-%d %H:%M:%S') %></td>
       <td class='time'>
         <% if device.updated_at < 1.day.ago %>

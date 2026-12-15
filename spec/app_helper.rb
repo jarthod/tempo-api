@@ -1,4 +1,7 @@
 ENV['RACK_ENV'] = 'test'
+require 'tmpdir'
+ENV['FIRMWARE_DIR'] = Dir.mktmpdir('temporb-firmware')
+at_exit { FileUtils.rm_rf(ENV['FIRMWARE_DIR']) }
 require 'rspec'
 require 'rack/test'
 require './tempo-api'
