@@ -545,22 +545,24 @@ body.admin {
 .beta-add {
   margin-top: 10px;
 }
-.firmware-upload label { /* files can be dropped anywhere on it: the input covers it */
+.firmware-upload label {
   display: block;
   position: relative;
   margin-bottom: 8px;
-  padding: 20px 15px;
+  padding: 30px 15px;
   border: 2px dashed var(--color-surface-500);
   border-radius: 8px;
   text-align: center;
 }
-.firmware-upload input {
-  display: block;
-  box-sizing: border-box;
+.firmware-upload label:hover,
+.firmware-upload label:focus-within {
+  border-color: white;
+}
+.firmware-upload input { /* invisible, covers the label */
+  position: absolute;
+  inset: 0;
   width: 100%;
-  margin: -35px 0 -20px;
-  padding: 50px 0 20px;
-  color: inherit;
+  opacity: 0;
   cursor: pointer;
 }
 .panel .beta-add input[type=text] {

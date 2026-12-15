@@ -55,10 +55,28 @@
       <% end %>
       <% if firmwares.empty? %><div class='technical'>Aucun firmware publié</div><% end %>
       <form class='firmware-upload' action='/admin/firmware' method='post' enctype='multipart/form-data'>
-        <label>Glissez ici le .bin et le .sig (ou cliquez)
-          <input type='file' name='files[]' accept='.bin,.sig' multiple required></label>
+        <label>
+          <span>Glissez ici le .bin et le .sig (ou cliquez)</span>
+          <input type='file' name='files[]' accept='.bin,.sig' multiple required>
+        </label>
         <button>Publier en bêta</button>
       </form>
+      <script>
+        {
+          const zone = document.querySelector('.firmware-upload label')
+          const input = zone.querySelector('input')
+          const showFiles = () => {
+            zone.querySelector('span').textContent = [...input.files].map(file => file.name).join(' + ') || 'Aucun fichier choisi'
+          }
+          input.onchange = showFiles
+          zone.ondragover = event => event.preventDefault() // allows dropping
+          zone.ondrop = event => {
+            event.preventDefault()
+            input.files = event.dataTransfer.files
+            showFiles()
+          }
+        }
+      </script>
     </div>
     <div class='status-details'>
       <strong>TEMP'ORB BÊTA</strong>
