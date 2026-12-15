@@ -142,7 +142,8 @@ module TempOrb
   private
 
   def self.order_actions(actions)
-    actions.sort_by { _1[:timing] == "initial" ? '0' : _1[:timing] }
+    # sort_by alone may swap actions with the same timing, the index keeps their order
+    actions.sort_by.with_index { |action, index| [action[:timing] == "initial" ? '0' : action[:timing], index] }
   end
 
   # Off-peak periods around now as time ranges, from [["22:00", "06:00"], ...] settings

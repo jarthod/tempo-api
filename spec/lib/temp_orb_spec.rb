@@ -145,6 +145,14 @@ RSpec.describe TempOrb do
       end
     end
 
+    it "keeps the order of actions with the same timing (the last one wins)" do
+      # Winter: sunset is at the end of the peak hours (20:00), both update the LEDs
+      actions = TempOrb.actions_for(Time.new(2026, 1, 1, 1, 17, 0, "+01:00"), mode: "zen_flex", today: RED, tomorrow: BLUE)
+      effects = actions.select { _1[:timing] == "2026-01-01T19:00:00Z" }.map { _1[:topLEDs][:FX] }
+
+      expect(effects).to eq(["breathingRingHalf", "none"])
+    end
+
     it "orders error_noData by timing rather than action type" do
       actions = TempOrb.actions_for(now, mode: "hphc", settings: {})
       error_index = actions.index { _1[:action] == "error_noData" }
