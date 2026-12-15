@@ -56,3 +56,22 @@ bundle exec rspec
 ```
 
 Stop the server with `Ctrl+C`.
+## Temp'Orb config backup
+
+Newer firmware keeps a backup of its config (contract, settings, first connection)
+and syncs it with `POST /?id=<device-id>` instead of `GET /` (legacy firmware keeps
+using `GET /`, unchanged). JSON body:
+
+```json
+{"config": {"mode": "tempo", "settings": {}, "updated_at": "2026-12-15T12:00:00Z", "pending": false},
+ "first_seen": "2025-02-11T16:06:13Z"}
+```
+
+- `pending: true`: contract chosen in the captive portal, applied (contract only).
+- Otherwise the most recent copy wins (`updated_at` vs `devices.config_updated_at`),
+  so a lost server copy is restored from the device. Invalid backups are ignored.
+- `first_seen` older than `created_at` restores it.
+
+The response is the usual `{mode, time, actions}` plus `config` (the server copy,
+always stored by the device) and `first_seen`. The captive portal gets the contract
+list from `GET /contracts` (`note` is shown in the portal only).
