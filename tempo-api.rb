@@ -16,6 +16,8 @@ require 'sinatra/activerecord'
 set :logger, Logger.new(STDOUT)
 enable :sessions
 set :session_secret, ENV.fetch('SESSION_SECRET') { SecureRandom.hex(64) }
+# Sinatra only drops the session on a cross-site POST, Basic auth needs it refused
+use Rack::Protection::HttpOrigin
 
 #   R    G    B  /  R    G   B (primary / secondary)
 COLORS = [
@@ -64,9 +66,6 @@ helpers do
       headers['WWW-Authenticate'] = 'Basic realm="Restricted Area"'
       halt 401, 'Not authorized'
     end
-    # The browser sends the password by itself: refuse forms posted from another site
-    origin = request.env['HTTP_ORIGIN']
-    halt 403, 'Forbidden' if origin && URI(origin).host != request.host
   end
 
   # config.temporb.fr serves the ID form on /, /id works on any host (handy in dev)
