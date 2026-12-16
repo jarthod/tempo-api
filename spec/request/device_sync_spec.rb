@@ -16,9 +16,12 @@ RSpec.describe 'Temp\'Orb config backup' do
       get '/contracts'
       expect(last_response).to be_ok
       contracts = json['contracts']
-      expect(contracts.map { _1['id'] }).to eq(%w(tempo ejp zen_flex hphc))
+      expect(contracts.first(4).map { _1['id'] }).to eq(%w(tempo ejp zen_flex hphc))
+      expect(contracts.size).to eq(16) # DEV ONLY: fake contracts
+      expect(contracts.map { _1['id'] }).to all(match(/\A[a-z0-9_]{1,16}\z/))
+      expect(last_response.body.bytesize).to be_between(7000, 8192)
       expect(contracts.first).to eq('id' => 'tempo', 'name' => 'Tempo', 'description' => Contract.description_for('tempo'))
-      expect(contracts.last['note']).to include('config.temporb.fr')
+      expect(contracts[3]['note']).to include('config.temporb.fr')
       expect(last_response.headers['Set-Cookie']).to be_nil
     end
   end

@@ -56,8 +56,21 @@ module Contract
 
   # Contract list for the Temp'Orb captive portal (GET /contracts)
   def self.portal_list
-    CONFIG.map { |id, config| { id:, name: config[:name], description: config[:description], note: config[:note] }.compact }
+    CONFIG.map { |id, config| { id:, name: config[:name], description: config[:description], note: config[:note] }.compact } + TEST_CONTRACTS
   end
+
+  # DEV ONLY, never merge: 12 fake contracts (16 in total) to check the captive portal
+  # close to its limits: 16 contracts, 8192 bytes, 16-character ids. Choosing one is
+  # refused by Device (not in MODES): the server keeps the previous contract.
+  TEST_CONTRACTS = (5..16).map do |i|
+    text = "Contrat fictif n°#{i}, à ne pas choisir - Tarif réduit l'été & majoré l'hiver, \"heures creuses\" <22:00 à 06:00>. "
+    {
+      id: i == 16 ? 'test_contract_16' : "test_#{i}",
+      name: "Test #{i}",
+      description: (text * 5)[0, 430],
+      note: ("Note fictive : le serveur ignore ce contrat." if i == 16)
+    }.compact
+  end.freeze
 
   def self.colors_for(mode)
     CONFIG.dig(mode.to_s, :colors) || []
