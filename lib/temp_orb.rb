@@ -201,7 +201,8 @@ module TempOrb
 
     events = led_actions.map { |a| [time_of.(a), :led, a] }
     sun_markers.each { |t| events << [t, :sun, nil] }
-    events.sort_by!(&:first)
+    # LED changes first: a sun transition at the same time then repeats the new colors and is deduplicated
+    events = events.sort_by.with_index { |(time, type), index| [time, type == :sun ? 1 : 0, index] }
 
     result = []
     current_leds = nil
