@@ -526,6 +526,50 @@ body.admin {
   font-size: 0.9em;
   line-height: 1.2;
 }
+.panel button {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--color-surface-mixed-300);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.firmware {
+  margin: 6px 0;
+}
+.firmware form {
+  display: inline;
+}
+.firmware-upload,
+.beta-add {
+  margin-top: 10px;
+}
+.firmware-upload label {
+  display: block;
+  position: relative;
+  margin-bottom: 8px;
+  padding: 30px 15px;
+  border: 2px dashed var(--color-surface-500);
+  border-radius: 8px;
+  text-align: center;
+}
+.firmware-upload label:hover,
+.firmware-upload label:focus-within {
+  border-color: white;
+}
+.firmware-upload input { /* invisible, covers the label */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.panel .beta-add input[type=text] {
+  width: 12em;
+  margin: 0 5px 0 0;
+  font-size: small;
+}
 .time {
   white-space: nowrap;
 }

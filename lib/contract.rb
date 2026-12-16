@@ -38,6 +38,8 @@ module Contract
     'hphc' => {
       name: 'HP / HC',
       description: "Contrat EDF aux tarifs réglementés - Tarif modulé selon l'heure de la journée (Heures Pleines / Heures Creuses).",
+      # Shown by the Temp'Orb captive portal only (GET /contracts)
+      note: "Une fois Temp'Orb redémarré, rendez-vous sur config.temporb.fr pour renseigner vos heures creuses.",
       colors: [ECO, ORANGE]
     }
   }.freeze
@@ -50,6 +52,11 @@ module Contract
 
   def self.description_for(mode)
     CONFIG.dig(mode.to_s, :description)
+  end
+
+  # Contract list for the Temp'Orb captive portal (GET /contracts)
+  def self.portal_list
+    CONFIG.map { |id, config| { id:, name: config[:name], description: config[:description], note: config[:note] }.compact }
   end
 
   def self.colors_for(mode)

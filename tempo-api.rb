@@ -16,6 +16,8 @@ require 'sinatra/activerecord'
 set :logger, Logger.new(STDOUT)
 enable :sessions
 set :session_secret, ENV.fetch('SESSION_SECRET') { SecureRandom.hex(64) }
+# Sinatra only drops the session on a cross-site POST, Basic auth needs it refused
+use Rack::Protection::HttpOrigin
 
 #   R    G    B  /  R    G   B (primary / secondary)
 COLORS = [
@@ -51,6 +53,7 @@ PASSWORD = ENV['PASSWORD'] || 'test'
 require_relative "lib/contract"
 require_relative "lib/temp_orb"
 require_relative "lib/device"
+require_relative "lib/firmware"
 also_reload './lib/*.rb', './helpers/*.rb' if development?
 
 database = ENV["RACK_ENV"] == "test" ? ":memory:" : "data/db.sqlite3"
@@ -150,25 +153,76 @@ helpers do
   end
 end
 
+helpers do
+  # Shared by GET / and POST /: finds (or creates) the device from ?id=
+  def api_device(now)
+    request.session_options[:skip] = true # no session cookie for devices
+    logger.info "[#{now}] New request from #{request.ip} (device_id: #{params[:id]}, user-agent: #{request.user_agent}, hostname: #{request.server_name})"
+    device_id = Device.parse_id(params[:id])
+    device = Device.find_or_create_by(id: device_id) if device_id > 0
+    logger.info "[#{now}] Device #{device.id} (mode: #{device.mode}, created: #{device.created_at}, last_update: #{device.updated_at})" if device
+    device&.touch
+    device
+  end
+
+  def api_response(now, device, extra = {}, firmware: nil)
+    mode = params[:mode] || device&.mode || 'tempo'
+    actions = TempOrb.actions_for(now, mode:, settings: device&.settings, today: params[:today], tomorrow: params[:tomorrow])
+    actions << firmware.action(now, url("/firmware/#{firmware.version}.bin")) if firmware
+
+    response = { mode:, time: now.utc.iso8601, actions: actions, **extra }.to_json
+    logger.info { "[#{now}] Response: #{response}" }
+    content_type :json
+    response
+  end
+
+  # JSON body sent by the Temp'Orb, {} if missing or invalid (colors are still sent back)
+  def json_body
+    body = request.body.read(4096 + 1).to_s
+    return {} if body.bytesize > 4096
+    parsed = JSON.parse(body)
+    parsed.is_a?(Hash) ? parsed : {}
+  rescue JSON::ParserError
+    {}
+  end
+end
+
+# Legacy firmware (no config backup)
 get "/" do
   return config_index if config_host?
-  request.session_options[:skip] = true # no session cookie for devices
-
-  device_id = params[:id]
   now = Time.now.in_time_zone('Europe/Paris')
-  logger.info "[#{now}] New request from #{request.ip} (device_id: #{device_id}, user-agent: #{request.user_agent}, hostname: #{request.server_name})"
-  device_id = Device.parse_id(device_id)
-  device = Device.find_or_create_by(id: device_id) if device_id > 0
-  logger.info "[#{now}] Device #{device.id} (mode: #{device.mode}, created: #{device.created_at}, last_update: #{device.updated_at})" if device
-  device&.touch
+  api_response(now, api_device(now))
+end
 
-  mode = params[:mode] || device&.mode || 'tempo'
-  actions = TempOrb.actions_for(now, mode:, settings: device&.settings, today: params[:today], tomorrow: params[:tomorrow])
+# Firmware with config backup: {"fw", "config": {mode, settings, updated_at, pending}, "first_seen"}
+post "/" do
+  now = Time.now.in_time_zone('Europe/Paris')
+  device = api_device(now)
+  return api_response(now, nil) unless device
 
-  response = { mode:, time: now.utc.iso8601, actions: actions }.to_json
-  logger.info { "[#{now}] Response: #{response}" }
+  body = json_body
+  logger.info "[#{now}] Device backup: #{body.to_json}"
+  device.merge_backup(body['config'], body['first_seen'])
+  # Legacy firmware rejects unknown actions: an update is only offered if a version is sent
+  device.firmware_version = body['fw'].to_s[Firmware::VERSION_FORMAT]
+  device.config_updated_at ||= device.created_at # gives the device a dated copy to back up
+  logger.warn "[#{now}] Device #{device.id} not saved: #{device.errors.full_messages}" if device.changed? && !device.save
+  api_response(now, device, { config: device.config_backup, first_seen: device.created_at.utc.iso8601 },
+    firmware: Firmware.update_for(device))
+end
+
+# Public: the Temp'Orb checks the signature before installing
+get '/firmware/:version.bin' do
+  request.session_options[:skip] = true # no session cookie for devices
+  firmware = Firmware.find_by(version: params[:version])
+  halt 404 unless firmware && File.file?(firmware.path)
+  send_file firmware.path, type: 'application/octet-stream'
+end
+
+get '/contracts' do
+  request.session_options[:skip] = true # no session cookie for devices
   content_type :json
-  response
+  { contracts: Contract.portal_list }.to_json
 end
 
 # Config pages: ID form on /id (and / on config.temporb.fr) → /id/:id
@@ -187,7 +241,8 @@ patch '/id/:id' do
     ranges << [params[:hc_day_start], params[:hc_day_end]] if params[:hc_day_enabled]
     @device.hc_ranges = ranges
   end
-  if @device.save
+  @device.config_updated_at = Time.now
+  if @device.save(context: :config_page)
     flash['notice'] = "Paramètres enregistrés ! Votre Temp'Orb peut mettre jusqu'à 2 heures avant de se mettre à jour automatiquement. " \
       "Pour forcer la mise à jour, vous pouvez le débrancher puis le rebrancher, sans risque pour votre Temp'Orb."
     redirect "/id/#{Rack::Utils.escape_path(@device_id)}"
@@ -213,6 +268,61 @@ post '/admin/manual_override' do
     target_time = params[:target] == 'tomorrow' ? now.tomorrow : now
     target_date = Contract.day_for(contract, target_time)
     Contract.set_manual_override(contract, target_date, params[:color])
+  end
+  redirect '/admin'
+end
+
+# Signed firmware (.bin + .sig), published on the beta channel
+post '/admin/firmware' do
+  protected!
+  files = Array(params[:files]).select { _1.is_a?(Hash) && _1[:tempfile] }
+  bin = files.find { _1[:filename].end_with?('.bin') }
+  sig = files.find { _1[:filename].end_with?('.sig') }
+  if files.size != 2 || !bin || !sig
+    flash['alert'] = "Déposez les deux fichiers ensemble : temporb-<version>.bin et temporb-<version>.sig."
+  elsif bin[:tempfile].size > Firmware::MAX_SIZE || sig[:tempfile].size > 256
+    flash['alert'] = "Fichier trop volumineux."
+  else
+    firmware = Firmware.publish(bin[:filename], bin[:tempfile].read, sig[:tempfile].read)
+    if firmware.errors.any?
+      flash['alert'] = firmware.errors.map(&:message).join(' ')
+    else
+      flash['notice'] = "Firmware #{firmware.version} publié sur le canal bêta."
+    end
+  end
+  redirect '/admin'
+end
+
+# Beta only: offered without waiting for the night
+post '/admin/firmware/:id/immediate' do
+  protected!
+  firmware = Firmware.find_by(id: params[:id], channel: 'beta')
+  flash['notice'] = "Firmware #{firmware.version} envoyé à la prochaine synchronisation de chaque Temp'Orb bêta." if firmware&.update(immediate: true)
+  redirect '/admin'
+end
+
+post '/admin/firmware/:id/stable' do
+  protected!
+  firmware = Firmware.find_by(id: params[:id])
+  flash['notice'] = "Firmware #{firmware.version} publié sur le canal stable." if firmware&.update(channel: 'stable', immediate: false)
+  redirect '/admin'
+end
+
+# Stops offering a version, devices already updated keep it
+delete '/admin/firmware/:id' do
+  protected!
+  firmware = Firmware.find_by(id: params[:id])
+  flash['notice'] = "Firmware #{firmware.version} retiré." if firmware&.destroy
+  redirect '/admin'
+end
+
+post '/admin/beta' do
+  protected!
+  device = Device.find_by(id: Device.parse_id(params[:id]))
+  if device
+    device.update_column(:beta, params[:beta] == '1')
+  else
+    flash['alert'] = "Aucun Temp'Orb trouvé avec l'identifiant « #{params[:id]} »."
   end
   redirect '/admin'
 end
