@@ -1,0 +1,11 @@
+env:
+  BUNDLE_PATH: vendor/bundle
+
+steps:
+  - label: ":ruby: Run rspec"
+    command: "bundle install && bundle exec rspec --color"
+    plugins:
+      - docker#v5.11.0:
+          image: "ruby:3.3.14" # keep in sync with .ruby-version
+          environment: [BUNDLE_PATH]
+          volumes: ["./vendor/bundle:/workdir/vendor/bundle"]
